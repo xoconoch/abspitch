@@ -8,3 +8,4 @@ scrap.py
 .venv/
 *.egg-info/
 dist/
+build

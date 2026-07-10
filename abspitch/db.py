@@ -13,7 +13,7 @@ DIMENSIONS = 1024
 
 
 def _connect(db_path: str | Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(str(db_path))
+    conn = sqlite3.connect(str(db_path), check_same_thread=False)
     conn.enable_load_extension(True)
     sqlite_vec.load(conn)
     conn.enable_load_extension(False)
@@ -53,8 +53,8 @@ def init_db(db_path: str | Path) -> sqlite3.Connection:
     # Track embeddings: rowid matches tracks via a separate mapping table
     conn.execute("""
         CREATE TABLE IF NOT EXISTS track_vec_map (
-            subsonic_id TEXT PRIMARY KEY,
-            vec_rowid   INTEGER UNIQUE NOT NULL
+            vec_rowid   INTEGER PRIMARY KEY AUTOINCREMENT,
+            subsonic_id TEXT UNIQUE NOT NULL
         )
     """)
     conn.executescript(f"""
@@ -85,10 +85,6 @@ def _vec_decode(blob: bytes) -> list[float]:
     return list(struct.unpack(f"<{n}f", blob))
 
 
-def _next_track_rowid(conn: sqlite3.Connection) -> int:
-    row = conn.execute("SELECT COALESCE(MAX(vec_rowid), 0) + 1 FROM track_vec_map").fetchone()
-    return row[0]
-
 
 def _artist_rowid(conn: sqlite3.Connection, artist_id: str, *, create: bool = False) -> int | None:
     row = conn.execute("SELECT rowid FROM artists WHERE artist_id = ?", (artist_id,)).fetchone()
@@ -114,21 +110,22 @@ def insert_track(
     embedding: list[float],
 ) -> None:
     """Insert or replace a track and its embedding, then refresh the artist vector."""
-    vec_rowid = _next_track_rowid(conn)
-
     # If the track already exists, remove the old embedding first
     old = conn.execute("SELECT vec_rowid FROM track_vec_map WHERE subsonic_id = ?", (subsonic_id,)).fetchone()
     if old:
-        conn.execute("DELETE FROM track_embeddings WHERE rowid = ?", (old[0],))
-        conn.execute("DELETE FROM track_vec_map WHERE subsonic_id = ?", (subsonic_id,))
+        vec_rowid = old[0]
+        conn.execute("DELETE FROM track_embeddings WHERE rowid = ?", (vec_rowid,))
+    else:
+        # Insert into track_vec_map to generate a new vec_rowid
+        cur = conn.execute(
+            "INSERT INTO track_vec_map (subsonic_id) VALUES (?)",
+            (subsonic_id,),
+        )
+        vec_rowid = cur.lastrowid
 
     conn.execute(
         "INSERT OR REPLACE INTO tracks (subsonic_id, title, album_name, artist_id, artist_name) VALUES (?, ?, ?, ?, ?)",
         (subsonic_id, title, album_name, artist_id, artist_name),
-    )
-    conn.execute(
-        "INSERT INTO track_vec_map (subsonic_id, vec_rowid) VALUES (?, ?)",
-        (subsonic_id, vec_rowid),
     )
     conn.execute(
         "INSERT INTO track_embeddings (rowid, embedding) VALUES (?, ?)",

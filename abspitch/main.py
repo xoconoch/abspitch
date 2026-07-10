@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Generator
 
 import uvicorn
 from fastapi import Depends, FastAPI, HTTPException, Query
@@ -15,21 +15,18 @@ from abspitch.models import ArtistNeighbor, Detail, TrackIn, TrackNeighbor, Trac
 
 DB_PATH = Path("abspitch.db")
 
-_conn: sqlite3.Connection | None = None
-
-
-def get_conn() -> sqlite3.Connection:
-    assert _conn is not None
-    return _conn
+def get_conn() -> Generator[sqlite3.Connection, None, None]:
+    conn = db._connect(DB_PATH)
+    try:
+        yield conn
+    finally:
+        conn.close()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global _conn
-    _conn = db.init_db(DB_PATH)
+    db.init_db(DB_PATH).close()
     yield
-    if _conn:
-        _conn.close()
 
 
 app = FastAPI(
