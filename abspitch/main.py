@@ -93,10 +93,9 @@ def neighbor_tracks(
     conn: sqlite3.Connection = Depends(get_conn),
 ):
     """K-nearest tracks by cosine distance."""
-    results = db.get_neighbor_tracks(conn, subsonic_id, limit=limit)
-    if not results and not db.get_all_tracks(conn, limit=1):
+    if not db.track_exists(conn, subsonic_id):
         raise HTTPException(status_code=404, detail="track not found")
-    return results
+    return db.get_neighbor_tracks(conn, subsonic_id, limit=limit)
 
 
 @app.get(
@@ -110,6 +109,8 @@ def neighbor_tracks_by_artists(
     conn: sqlite3.Connection = Depends(get_conn),
 ):
     """K-nearest tracks filtered to a set of artist IDs."""
+    if not db.track_exists(conn, subsonic_id):
+        raise HTTPException(status_code=404, detail="track not found")
     return db.get_neighbor_tracks_by_artists(conn, subsonic_id, artist_ids, limit=limit)
 
 
@@ -120,6 +121,8 @@ def neighbor_artists(
     conn: sqlite3.Connection = Depends(get_conn),
 ):
     """K-nearest artists by averaged track embedding cosine distance."""
+    if not db.artist_exists(conn, artist_id):
+        raise HTTPException(status_code=404, detail="artist not found")
     return db.get_neighbor_artists(conn, artist_id, limit=limit)
 
 

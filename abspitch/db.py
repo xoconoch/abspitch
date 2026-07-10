@@ -96,6 +96,12 @@ def _artist_rowid(conn: sqlite3.Connection, artist_id: str, *, create: bool = Fa
     return None
 
 
+def artist_exists(conn: sqlite3.Connection, artist_id: str) -> bool:
+    """Return True if the artist_id is present in the database."""
+    return _artist_rowid(conn, artist_id) is not None
+
+
+
 # ---------------------------------------------------------------------------
 # Track CRUD
 # ---------------------------------------------------------------------------
@@ -166,6 +172,13 @@ def get_all_tracks(conn: sqlite3.Connection, limit: int = 50, offset: int = 0) -
 
 def track_count(conn: sqlite3.Connection) -> int:
     return conn.execute("SELECT COUNT(*) FROM tracks").fetchone()[0]
+
+
+def track_exists(conn: sqlite3.Connection, subsonic_id: str) -> bool:
+    """Return True if the track (subsonic_id) exists in the database."""
+    row = conn.execute("SELECT 1 FROM tracks WHERE subsonic_id = ?", (subsonic_id,)).fetchone()
+    return row is not None
+
 
 
 # ---------------------------------------------------------------------------
