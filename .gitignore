@@ -1,0 +1,10 @@
+models
+audio
+*__pycache__*
+*.db*
+*.db-wal
+*.db-shm
+scrap.py
+.venv/
+*.egg-info/
+dist/
