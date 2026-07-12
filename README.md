@@ -13,6 +13,10 @@ docker run -d \
 
 Database is saved at `/data/abspitch.db`.
 
+## Integrations
+
+[abspitch-nv](https://github.com/xoconoch/abspitch-nv): Navidrome plugin
+
 ## Development
 
 ```bash
