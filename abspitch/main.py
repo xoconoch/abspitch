@@ -90,12 +90,13 @@ def count_tracks(conn: sqlite3.Connection = Depends(get_conn)):
 def neighbor_tracks(
     subsonic_id: str,
     limit: int = Query(20, ge=1, le=200),
+    deduplicate: bool = Query(True, description="Deduplicate similar tracks by artist and title"),
     conn: sqlite3.Connection = Depends(get_conn),
 ):
     """K-nearest tracks by cosine distance."""
     if not db.track_exists(conn, subsonic_id):
         raise HTTPException(status_code=404, detail="track not found")
-    return db.get_neighbor_tracks(conn, subsonic_id, limit=limit)
+    return db.get_neighbor_tracks(conn, subsonic_id, limit=limit, deduplicate=deduplicate)
 
 
 @app.get(
@@ -106,12 +107,15 @@ def neighbor_tracks_by_artists(
     subsonic_id: str,
     artist_ids: Annotated[list[str], Query()],
     limit: int = Query(100, ge=1, le=500),
+    deduplicate: bool = Query(True, description="Deduplicate similar tracks by artist and title"),
     conn: sqlite3.Connection = Depends(get_conn),
 ):
     """K-nearest tracks filtered to a set of artist IDs."""
     if not db.track_exists(conn, subsonic_id):
         raise HTTPException(status_code=404, detail="track not found")
-    return db.get_neighbor_tracks_by_artists(conn, subsonic_id, artist_ids, limit=limit)
+    return db.get_neighbor_tracks_by_artists(
+        conn, subsonic_id, artist_ids, limit=limit, deduplicate=deduplicate
+    )
 
 
 @app.get("/artists/{artist_id}/neighbors", response_model=list[ArtistNeighbor])

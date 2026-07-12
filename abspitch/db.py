@@ -185,7 +185,12 @@ def track_exists(conn: sqlite3.Connection, subsonic_id: str) -> bool:
 # Similarity queries
 # ---------------------------------------------------------------------------
 
-def get_neighbor_tracks(conn: sqlite3.Connection, subsonic_id: str, limit: int = 20) -> list[dict]:
+def get_neighbor_tracks(
+    conn: sqlite3.Connection,
+    subsonic_id: str,
+    limit: int = 20,
+    deduplicate: bool = False,
+) -> list[dict]:
     """Return the nearest tracks to *subsonic_id* by cosine distance."""
     vec_row = conn.execute(
         "SELECT vec_rowid FROM track_vec_map WHERE subsonic_id = ?", (subsonic_id,)
@@ -199,7 +204,10 @@ def get_neighbor_tracks(conn: sqlite3.Connection, subsonic_id: str, limit: int =
     if not embedding:
         return []
 
-    # KNN query — limit+1 because the query track itself will appear as distance=0
+    # If deduplicating, retrieve a larger candidate pool to avoid underfilling.
+    k_val = (limit * 5) + 1 if deduplicate else limit + 1
+
+    # KNN query — k_val because the query track itself will appear as distance=0
     rows = conn.execute(
         """
         SELECT te.rowid, te.distance
@@ -208,8 +216,16 @@ def get_neighbor_tracks(conn: sqlite3.Connection, subsonic_id: str, limit: int =
           AND k = ?
         ORDER BY te.distance
         """,
-        (embedding[0], limit + 1),
+        (embedding[0], k_val),
     ).fetchall()
+
+    seen = set()
+    if deduplicate:
+        seed_meta = conn.execute(
+            "SELECT artist_id, title FROM tracks WHERE subsonic_id = ?", (subsonic_id,)
+        ).fetchone()
+        if seed_meta:
+            seen.add((seed_meta[0], seed_meta[1].lower().strip()))
 
     results = []
     for rowid, distance in rows:
@@ -221,10 +237,16 @@ def get_neighbor_tracks(conn: sqlite3.Connection, subsonic_id: str, limit: int =
             (map_row[0],),
         ).fetchone()
         if meta:
-            results.append({
+            track_data = {
                 **dict(zip(("subsonic_id", "title", "album_name", "artist_id", "artist_name"), meta)),
                 "distance": distance,
-            })
+            }
+            if deduplicate:
+                key = (track_data["artist_id"], track_data["title"].lower().strip())
+                if key in seen:
+                    continue
+                seen.add(key)
+            results.append(track_data)
     return results[:limit]
 
 
@@ -233,11 +255,12 @@ def get_neighbor_tracks_by_artists(
     subsonic_id: str,
     artist_ids: list[str],
     limit: int = 100,
+    deduplicate: bool = False,
 ) -> list[dict]:
     """KNN search on tracks, post-filtered to the given artist_ids."""
     # We over-fetch and filter since vec0 metadata columns can't filter on
     # joined tables. A generous multiplier keeps it practical.
-    raw = get_neighbor_tracks(conn, subsonic_id, limit=limit * 5)
+    raw = get_neighbor_tracks(conn, subsonic_id, limit=limit * 5, deduplicate=deduplicate)
     filtered = [r for r in raw if r["artist_id"] in set(artist_ids)]
     return filtered[:limit]
 
