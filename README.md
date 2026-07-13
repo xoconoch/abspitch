@@ -13,6 +13,14 @@ docker run -d \
 
 Database is saved at `/data/abspitch.db`.
 
+This is supposed to run in the same machine as your subsonic server. Since it
+lacks any form of authentication, it is highly encouraged **not to expose to
+the public internet**.
+
+Once you have this running, you must populate it with the
+[absmouth](https://github.com/xoconoch/absmouth) client so that you can
+actually start exploring your music collection.
+
 ## Integrations
 
 [abspitch-nv](https://github.com/xoconoch/abspitch-nv): Navidrome plugin
