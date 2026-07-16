@@ -170,6 +170,17 @@ def get_all_tracks(conn: sqlite3.Connection, limit: int = 50, offset: int = 0) -
     ]
 
 
+def get_track(conn: sqlite3.Connection, subsonic_id: str) -> dict | None:
+    row = conn.execute(
+        "SELECT subsonic_id, title, album_name, artist_id, artist_name FROM tracks WHERE subsonic_id = ?",
+        (subsonic_id,),
+    ).fetchone()
+    if not row:
+        return None
+    return dict(zip(("subsonic_id", "title", "album_name", "artist_id", "artist_name"), row))
+
+
+
 def track_count(conn: sqlite3.Connection) -> int:
     return conn.execute("SELECT COUNT(*) FROM tracks").fetchone()[0]
 

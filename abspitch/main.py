@@ -81,6 +81,16 @@ def count_tracks(conn: sqlite3.Connection = Depends(get_conn)):
     return {"count": db.track_count(conn)}
 
 
+@app.get("/tracks/{subsonic_id}", response_model=TrackOut)
+def get_track(subsonic_id: str, conn: sqlite3.Connection = Depends(get_conn)):
+    """Retrieve metadata for a given track."""
+    track = db.get_track(conn, subsonic_id)
+    if not track:
+        raise HTTPException(status_code=404, detail="track not found")
+    return track
+
+
+
 # ---------------------------------------------------------------------------
 # Similarity endpoints
 # ---------------------------------------------------------------------------
