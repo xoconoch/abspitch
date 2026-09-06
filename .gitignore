@@ -1,11 +1,12 @@
-models
-audio
-*__pycache__*
+# Binaries and build artifacts
+abspitch
+bin/
+dist/
+
+# Database files
 *.db*
 *.db-wal
 *.db-shm
-scrap.py
-.venv/
-*.egg-info/
-dist/
-build
+
+# Test artifacts
+test_*.db*

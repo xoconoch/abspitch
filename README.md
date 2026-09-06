@@ -1,6 +1,6 @@
 # Absolute Pitch
 
-Lightweight FastAPI backend serving as a track embedding store for OpenSubsonic servers. Uses SQLite and `sqlite-vec` for 1024-dimensional vector similarity searches.
+Lightweight Go backend serving as a track embedding store for OpenSubsonic servers. Uses SQLite and `sqlite-vec` for 1024-dimensional vector similarity searches.
 
 ## Run with Docker
 
@@ -28,13 +28,14 @@ actually start exploring your music collection.
 ## Development
 
 ```bash
-# Set up virtual environment and dependencies
-python -m venv .venv
-source .venv/bin/activate
-pip install -e .
+# Enter nix devshell
+nix develop
 
 # Run the server locally
-abspitch --host 127.0.0.1 --port 8100 --db abspitch.db
+go run . --host 127.0.0.1 --port 8100 --db abspitch.db
+
+# Run tests
+go test -v ./...
 ```
 
 ## API Endpoints
