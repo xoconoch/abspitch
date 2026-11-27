@@ -21,6 +21,12 @@ Once you have this running, you must populate it with the
 [absmouth](https://github.com/xoconoch/absmouth) client so that you can
 actually start exploring your music collection.
 
+The current recommended pipeline is absmouth with `muq_v0.2.0.onnx`:
+30-second windows, hidden-state layer `0`, per-chunk normalization, and
+`FORCE_REPROCESS_ALL=true` for the first run after upgrading from the old
+10-second model. Layer `0` is the best default for the centered cosine
+ranking used here.
+
 ## Integrations
 
 [abspitch-nv](https://github.com/xoconoch/abspitch-nv): Navidrome plugin
