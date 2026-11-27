@@ -66,7 +66,9 @@ func TestDBCrudAndKNN(t *testing.T) {
 		t.Fatalf("GetTrack failed: %v, got %+v", err, gotTrack)
 	}
 
-	neighbors, err := database.GetNeighborTracks("track-1", 10, false)
+	opts := DefaultSimilarityOptions()
+	opts.Deduplicate = false
+	neighbors, err := database.GetNeighborTracks("track-1", 10, opts)
 	if err != nil {
 		t.Fatalf("GetNeighborTracks failed: %v", err)
 	}

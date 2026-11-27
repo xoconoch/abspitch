@@ -149,12 +149,9 @@ func (s *Server) handleTrackByID(w http.ResponseWriter, r *http.Request) {
 				limit = l
 			}
 		}
-		deduplicate := true
-		if qDedup := r.URL.Query().Get("deduplicate"); qDedup != "" {
-			deduplicate = qDedup != "false" && qDedup != "0"
-		}
+		opts := parseSimilarityOptions(r)
 
-		neighbors, err := s.db.GetNeighborTracks(subsonicID, limit, deduplicate)
+		neighbors, err := s.db.GetNeighborTracks(subsonicID, limit, opts)
 		if err != nil {
 			s.writeError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -188,12 +185,9 @@ func (s *Server) handleTrackByID(w http.ResponseWriter, r *http.Request) {
 				limit = l
 			}
 		}
-		deduplicate := true
-		if qDedup := r.URL.Query().Get("deduplicate"); qDedup != "" {
-			deduplicate = qDedup != "false" && qDedup != "0"
-		}
+		opts := parseSimilarityOptions(r)
 
-		neighbors, err := s.db.GetNeighborTracksByArtists(subsonicID, artistIDs, limit, deduplicate)
+		neighbors, err := s.db.GetNeighborTracksByArtists(subsonicID, artistIDs, limit, opts)
 		if err != nil {
 			s.writeError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -271,10 +265,84 @@ func (s *Server) handleSonicPath(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, http.StatusOK, path)
 }
 
+func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	switch strings.TrimPrefix(r.URL.Path, "/admin/") {
+	case "rebuild-stats":
+		if err := s.db.RebuildStats(); err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		s.writeJSON(w, http.StatusOK, Detail{Detail: "embedding stats rebuilt"})
+	case "rebuild-artists":
+		if err := s.db.RebuildArtists(); err != nil {
+			s.writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		s.writeJSON(w, http.StatusOK, Detail{Detail: "artist embeddings rebuilt"})
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+func parseSimilarityOptions(r *http.Request) SimilarityOptions {
+	opts := DefaultSimilarityOptions()
+	q := r.URL.Query()
+
+	switch strings.ToLower(q.Get("mode")) {
+	case "raw":
+		opts.Mode = SimilarityModeRaw
+	case "centered":
+		opts.Mode = SimilarityModeCentered
+	case "hybrid":
+		opts.Mode = SimilarityModeHybrid
+	}
+
+	if v := q.Get("deduplicate"); v != "" {
+		opts.Deduplicate = v != "false" && v != "0"
+	}
+	if v, err := strconv.ParseFloat(q.Get("expand"), 64); err == nil {
+		opts.Expand = clamp01(v)
+	}
+	alpha := q.Get("hubness_alpha")
+	if alpha == "" {
+		alpha = q.Get("alpha")
+	}
+	if v, err := strconv.ParseFloat(alpha, 64); err == nil {
+		opts.HubnessAlpha = clamp01(v)
+	}
+	if v, err := strconv.Atoi(q.Get("artist_cap")); err == nil && v >= 0 {
+		if v > 50 {
+			v = 50
+		}
+		opts.ArtistCap = v
+	}
+	if v := q.Get("diversify"); v != "" {
+		opts.Diversify = v != "false" && v != "0"
+	}
+	if v, err := strconv.ParseFloat(q.Get("mmr_lambda"), 64); err == nil {
+		opts.MMRLambda = clamp01(v)
+	}
+	if v, err := strconv.ParseFloat(q.Get("duplicate_threshold"), 64); err == nil {
+		opts.DuplicateThreshold = clamp01(v)
+	}
+	if v, err := strconv.ParseFloat(q.Get("min_similarity"), 64); err == nil {
+		opts.MinSimilarity = clamp01(v)
+	}
+
+	return opts
+}
+
 func main() {
 	host := flag.String("host", "127.0.0.1", "host to listen on")
 	port := flag.Int("port", 8100, "port to listen on")
 	dbPath := flag.String("db", "abspitch.db", "path to SQLite database file")
+	eval := flag.Bool("eval", false, "evaluate similarity modes on the library and exit")
+	evalSeeds := flag.Int("eval-seeds", 100, "number of seeds used by --eval")
+	evalK := flag.Int("eval-k", 10, "neighbours per seed used by --eval")
 	flag.Parse()
 
 	// Ensure parent dir of DB exists
@@ -291,6 +359,13 @@ func main() {
 	}
 	defer database.Close()
 
+	if *eval {
+		if err := runEval(database, *evalSeeds, *evalK); err != nil {
+			log.Fatalf("evaluation failed: %v", err)
+		}
+		return
+	}
+
 	server := &Server{db: database}
 
 	mux := http.NewServeMux()
@@ -299,6 +374,7 @@ func main() {
 	mux.HandleFunc("/tracks/", server.handleTrackByID)
 	mux.HandleFunc("/artists/", server.handleArtists)
 	mux.HandleFunc("/sonic-path", server.handleSonicPath)
+	mux.HandleFunc("/admin/", server.handleAdmin)
 
 	addr := fmt.Sprintf("%s:%d", *host, *port)
 	log.Printf("Absolute Pitch Go server listening on %s (db: %s)", addr, *dbPath)

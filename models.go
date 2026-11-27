@@ -24,11 +24,13 @@ type TrackNeighbor struct {
 	ArtistID   string  `json:"artist_id"`
 	ArtistName string  `json:"artist_name"`
 	Distance   float64 `json:"distance"`
+	Similarity float64 `json:"similarity"`
 }
 
 type ArtistNeighbor struct {
-	ArtistID string  `json:"artist_id"`
-	Distance float64 `json:"distance"`
+	ArtistID   string  `json:"artist_id"`
+	Distance   float64 `json:"distance"`
+	Similarity float64 `json:"similarity"`
 }
 
 type Detail struct {

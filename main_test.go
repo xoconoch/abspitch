@@ -27,6 +27,7 @@ func TestAPIE2E(t *testing.T) {
 	mux.HandleFunc("/tracks/", server.handleTrackByID)
 	mux.HandleFunc("/artists/", server.handleArtists)
 	mux.HandleFunc("/sonic-path", server.handleSonicPath)
+	mux.HandleFunc("/admin/", server.handleAdmin)
 
 	emb1 := randomVec(Dimensions)
 	emb2 := randomVec(Dimensions)
@@ -135,6 +136,21 @@ func TestAPIE2E(t *testing.T) {
 	json.NewDecoder(wPath.Body).Decode(&path)
 	if len(path) != 2 || path[0].SubsonicID != "t1" || path[1].SubsonicID != "t2" {
 		t.Fatalf("expected path [t1, t2], got %+v", path)
+	}
+
+	// POST /admin/rebuild-stats
+	reqAdmin := httptest.NewRequest(http.MethodPost, "/admin/rebuild-stats", nil)
+	wAdmin := httptest.NewRecorder()
+	mux.ServeHTTP(wAdmin, reqAdmin)
+	if wAdmin.Code != http.StatusOK {
+		t.Fatalf("expected 200 from rebuild-stats, got %d: %s", wAdmin.Code, wAdmin.Body.String())
+	}
+
+	reqArtists := httptest.NewRequest(http.MethodPost, "/admin/rebuild-artists", nil)
+	wArtists := httptest.NewRecorder()
+	mux.ServeHTTP(wArtists, reqArtists)
+	if wArtists.Code != http.StatusOK {
+		t.Fatalf("expected 200 from rebuild-artists, got %d: %s", wArtists.Code, wArtists.Body.String())
 	}
 
 	// DELETE /tracks/t1
